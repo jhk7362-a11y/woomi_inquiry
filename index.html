@@ -588,14 +588,7 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ── Supabase 설정 ── */
-const SUPABASE_URL = 'https://dmyctkxfwzwgyroxkogb.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_gFDitSvVT1fbhRVK1DEsxw_fCZJF9SS';
-const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
 /* ── 담당자 매핑 ── */
 const ASSIGNEE_MAP = {
   "건강검진":                     ["김성윤", "편도민"],
@@ -624,14 +617,6 @@ const ASSIGNEE_MAP = {
   "사무집기 요청(데스크, 의자 등)":  ["김정우", "장형규"],
   "계열사 관련 (정관, 등기업무)":    ["윤성훈", "장형규"],
   "기타":                          ["편도민", "장형규"],
-};
-
-const EMAIL_MAP = {
-  "편도민":  "dmpyun@wm.co.kr",
-  "장형규":  "jhk2397@wm.co.kr",
-  "김성윤":  "ksy0501@wm.co.kr",
-  "김정우":  "kjw0720@wm.co.kr",
-  "윤성훈":  "ysh880104@wm.co.kr",
 };
 
 /* ── 문의 유형 → 담당자 표시 ── */
@@ -739,11 +724,6 @@ function validateForm() {
   return ok;
 }
 
-/* ── EmailJS 설정 ── */
-const EMAILJS_SERVICE_ID  = 'service_i9txwgo';
-const EMAILJS_TEMPLATE_ID = 'template_warhonn';
-const EMAILJS_PUBLIC_KEY  = 'UQ1rrirSzXw64MTBT';
-
 /* ── Form submit ── */
 document.getElementById('inquiryForm').addEventListener('submit', async function(e) {
   e.preventDefault();
@@ -759,68 +739,27 @@ document.getElementById('inquiryForm').addEventListener('submit', async function
 
   const typeVal   = document.getElementById('inquiryType').value;
   const assignees = ASSIGNEE_MAP[typeVal] || [];
-  const emails    = assignees.map(p => EMAIL_MAP[p]).filter(Boolean);
   const assigneeNames = assignees.join(', ');
 
-  const site = document.getElementById('site').value.trim();
-  const dept = document.getElementById('dept').value.trim();
-  const affiliation = [site, dept].filter(Boolean).join(' / ');
-
-  const contactType  = document.getElementById('contactType').value;
-  const contactValue = document.getElementById('contactValue').value.trim();
-  const contact = (contactType === 'email' ? '이메일' : '휴대폰') + ' : ' + contactValue;
-
-  // Supabase 저장 + 담당자별 메일 발송
+  // 서버에서 Supabase 저장 + 담당자·문의자 메일 발송
   try {
-    emailjs.init(EMAILJS_PUBLIC_KEY);
-
-    const insertPromise = supabaseClient.from('inquiries').insert({
-      name:         document.getElementById('name').value.trim(),
-      empno:        document.getElementById('empno').value.trim(),
-      site:         site || null,
-      dept:         dept || null,
-      contact_type: contactType,
-      contact_value: contactValue,
-      inquiry_type: typeVal,
-      assignees:    assignees,
-      subject:      document.getElementById('subject').value.trim(),
-      content:      document.getElementById('content').value.trim(),
-    }).then(({ error }) => { if (error) throw error; });
-
-    const sendPromises = emails.map(toEmail =>
-      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-        to_email:      toEmail,
+    const res = await fetch('/api/submit-inquiry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         name:          document.getElementById('name').value.trim(),
-        employee_id:   document.getElementById('empno').value.trim(),
-        department:    affiliation,
-        reply_email:   contact,
+        empno:         document.getElementById('empno').value.trim(),
+        site:          document.getElementById('site').value.trim(),
+        dept:          document.getElementById('dept').value.trim(),
+        contact_type:  document.getElementById('contactType').value,
+        contact_value: document.getElementById('contactValue').value.trim(),
         inquiry_type:  typeVal,
+        assignees:     assignees,
         subject:       document.getElementById('subject').value.trim(),
-        message:       document.getElementById('content').value.trim(),
-        header_message: '새로운 문의가 접수되었습니다',
-        content_title: '문의 내용',
-      })
-    );
-
-    // 문의자가 이메일을 남긴 경우, 접수 확인 메일 발송
-    if (contactType === 'email' && contactValue) {
-      sendPromises.push(
-        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-          to_email:      contactValue,
-          name:          document.getElementById('name').value.trim(),
-          employee_id:   document.getElementById('empno').value.trim(),
-          department:    affiliation,
-          reply_email:   contact,
-          inquiry_type:  '',
-          subject:       document.getElementById('subject').value.trim(),
-          message:       '문의 접수가 완료되었습니다.',
-          header_message: `문의가 담당자인 ${assigneeNames}에게 전달이 완료되었습니다.`,
-          content_title: '접수 현황',
-        })
-      );
-    }
-
-    await Promise.all([insertPromise, ...sendPromises]);
+        content:       document.getElementById('content').value.trim(),
+      }),
+    });
+    if (!res.ok) throw new Error('submit failed: ' + res.status);
 
     // 성공 모달
     document.getElementById('modalAssigneeText').innerHTML =

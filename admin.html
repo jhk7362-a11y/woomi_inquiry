@@ -337,7 +337,6 @@
   <div class="card-list" id="cardList"></div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = 'https://dmyctkxfwzwgyroxkogb.supabase.co';
@@ -345,11 +344,6 @@ const SUPABASE_KEY = 'sb_publishable_gFDitSvVT1fbhRVK1DEsxw_fCZJF9SS';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false },
 });
-
-const EMAILJS_SERVICE_ID  = 'service_i9txwgo';
-const EMAILJS_TEMPLATE_ID = 'template_warhonn';
-const EMAILJS_PUBLIC_KEY  = 'UQ1rrirSzXw64MTBT';
-emailjs.init(EMAILJS_PUBLIC_KEY);
 
 const screens = {
   login:          document.getElementById('loginScreen'),
@@ -745,21 +739,17 @@ async function completeInquiry(row, cardEl, btn) {
   }
 
   if (row.contact_type === 'email' && row.contact_value) {
-    const affiliation = [row.site, row.dept].filter(Boolean).join(' / ');
-    const contact = '이메일 : ' + row.contact_value;
     try {
-      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-        to_email:       row.contact_value,
-        name:           row.name,
-        employee_id:    row.empno,
-        department:     affiliation,
-        reply_email:    contact,
-        inquiry_type:   '',
-        subject:        row.subject,
-        message:        '문의하신 내용의 처리가 완료되었습니다.\n추가 문의사항이 있으시면 다시 남겨주세요.',
-        header_message: '문의하신 내용의 처리가 완료되었습니다.',
-        content_title:  '처리 결과',
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const res = await fetch('/api/complete-inquiry-mail', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ id: row.id }),
       });
+      if (!res.ok) throw new Error((await res.json()).error || res.status);
     } catch (err) {
       console.error('완료 메일 발송 오류:', err);
     }
