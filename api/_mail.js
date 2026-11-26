@@ -7,7 +7,6 @@ const EMAIL_MAP = {
   "편도민":  "dmpyun@wm.co.kr",
   "장형규":  "jhk2397@wm.co.kr",
   "김성윤":  "ksy0501@wm.co.kr",
-  "김정우":  "kjw0720@wm.co.kr",
   "윤성훈":  "ysh880104@wm.co.kr",
 };
 
